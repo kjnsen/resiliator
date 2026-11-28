@@ -1429,6 +1429,13 @@ void single_sim(int fault_cycle, int fault_ff,
   contextp_f->threads(1);
   contextp_g->commandArgs(argc, argv);
   contextp_f->commandArgs(argc, argv);
+#if VM_TRACE_VCD
+  // Tracing must be enabled on each context before its model is constructed.
+  if (g_write_vcd) {
+    contextp_g->traceEverOn(true);
+    contextp_f->traceEverOn(true);
+  }
+#endif
   const std::unique_ptr<TOP_TYPE> top_g{new TOP_TYPE{contextp_g.get()}};
   const std::unique_ptr<TOP_TYPE> top_f{new TOP_TYPE{contextp_f.get()}};
 
