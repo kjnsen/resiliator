@@ -191,6 +191,7 @@ std::unique_ptr<TOP_TYPE> g_top;
 std::vector<HashBlock> g_blocks;
 // Pointers to every flip-flop to flip
 std::vector<FlipFlop> g_flops;
+std::unordered_map<void *, const VerilatedScope *> g_module_scopes;
 int g_cycle;
 bool g_need_result = false;
 
@@ -1183,6 +1184,10 @@ void report(bool success, int fault_cycle, int fault_ff, int sim_len, int num_re
 
   if (success) {
     std::string out;
+    std::string site = " at flip-flop " + std::to_string(fault_ff);
+    const auto scope = g_module_scopes.find(g_flops[fault_ff].addr);
+    if (scope != g_module_scopes.end())
+      site += " (module " + std::string(scope->second->name()) + ")";
     if (num_unres > 0) {
       if (num_unres == 1) {
         out += "Successful injection at cycle " + std::to_string(fault_cycle - 1);
@@ -1191,12 +1196,12 @@ void report(bool success, int fault_cycle, int fault_ff, int sim_len, int num_re
                + std::to_string(fault_cycle - num_unres) + "-"
                + std::to_string(fault_cycle - 1) + " (incl.)";
       }
-      out += " at flip-flop " + std::to_string(fault_ff) + " (Reason: "
+      out += site + " (Reason: "
              + to_string(reason_t::DELAYED_SUCCESS) + ")\n";
     }
 
     out += "Successful injection at cycle " + std::to_string(fault_cycle)
-           + " at flip-flop " + std::to_string(fault_ff) + " after "
+           + site + " after "
            + std::to_string(sim_len) + " more cycles of simulation (Reason: "
            + to_string(reason) + ")\n";
 
@@ -1955,6 +1960,21 @@ void exhaustive_injections(int argc, char **argv)
   // Pointers to every flip-flop to flip
   g_flops = get_flops(g_top->rootp->vlSymsp);
 
+  // Resolve the nearest enclosing module before forking campaign workers.
+  init_names_map(g_top->rootp->vlSymsp);
+  for (const auto& entry : g_names_map) {
+    std::string path = std::string(g_top->name()) + "." + entry.second;
+    for (auto dot = path.rfind('.'); dot != std::string::npos; dot = path.rfind('.')) {
+      path.resize(dot);
+      const VerilatedScope *scope = g_contextp->scopeFind(path.c_str());
+      if (scope && scope->type() == VerilatedScope::SCOPE_MODULE) {
+        g_module_scopes.emplace(entry.first, scope);
+        break;
+      }
+    }
+  }
+  g_names_map.clear();
+
   g_top_log->clk = 1;
   g_top->clk = 1;
   g_eval_posedge = true;
@@ -2115,6 +2135,12 @@ void exhaustive_injections(int argc, char **argv)
       FATAL("wait() set status to %d!\n", status);
     }
   }
+
+  // Unregister each model's scopes while Verilator's hierarchy is still alive.
+  Verilated::threadContextp(g_contextp_log.get());
+  g_top_log.reset();
+  Verilated::threadContextp(g_contextp.get());
+  g_top.reset();
 }
 
 void save_hashes_to_file(const char *filename)
