@@ -18,12 +18,12 @@ Clone this repository:
 git clone git@github.com:kjnsen/resiliator.git
 ```
 
-Additionally, you need to grab and build a custom fork of Verilator, specially modified for Resiliator, from [https://github.com/kjnsen/verilator](https://github.com/kjnsen/verilator):
+Build the Resiliator Verilator revision that retains module-instance names for campaign reports.
 
 ```
-git clone git@github.com:kjnsen/verilator.git
-cd verilator
-git checkout resiliator
+git clone https://github.com/viniul/resiliator-verilator.git
+cd resiliator-verilator
+git checkout 01ec138b88e30e20d4f1a17007824b61d99cd3ed
 autoconf
 ./configure
 make -j `nproc`
@@ -77,7 +77,7 @@ Run `./run_sim.sh`. The following arguments may be used:
 
 ### Evaluation
 
-- All files produced by Resiliator will be written into the directory identified by `OUT_DIR` (see `tb_config.cfg`).
+- All files produced by Resiliator are written to the directory specified by the required compile-time setting `OUT_DIR`, set using `-DOUT_DIR=<path>`.
 - During the exhaustive FI campaign, sending `s\n` to stdin (press 's' and Enter) makes it print current statistics about the ongoing campaign.
 - When the exhaustive FI campaign is done, the same statistics (also on a per-FF basis) as well as details on the successful FI attacks will be present in `OUT_DIR/sim_results`.
 - When using the option `-d`, the propagation of the fault can be inspected using `view_diff.py`. It uses the framework `streamlit`, see [https://docs.streamlit.io/](https://docs.streamlit.io/).
