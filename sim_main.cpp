@@ -139,6 +139,7 @@ uint64_t unflip_for_hash(FlipFlop& ff, std::vector<HashBlock>& blocks)
 #define NO_FAULT_VCD_FNAME      OUT_DIR_STR "no_fault.vcd"
 #define WITH_FAULT_VCD_FNAME    OUT_DIR_STR "with_fault.vcd"
 #define INDICES_TXT_FNAME       OUT_DIR_STR "indices.txt"
+#define FLOPS_TSV_FNAME         OUT_DIR_STR "flops.tsv"
 #define GOLDEN_HASHES_BIN_FNAME OUT_DIR_STR "golden_hashes.bin"
 
 #define FATAL(...) do { fprintf(stderr, "[FATAL] " __VA_ARGS__); exit(1); } while (0)
@@ -191,7 +192,6 @@ std::unique_ptr<TOP_TYPE> g_top;
 std::vector<HashBlock> g_blocks;
 // Pointers to every flip-flop to flip
 std::vector<FlipFlop> g_flops;
-std::unordered_map<void *, const VerilatedScope *> g_module_scopes;
 int g_cycle;
 bool g_need_result = false;
 
@@ -1185,9 +1185,7 @@ void report(bool success, int fault_cycle, int fault_ff, int sim_len, int num_re
   if (success) {
     std::string out;
     std::string site = " at flip-flop " + std::to_string(fault_ff);
-    const auto scope = g_module_scopes.find(g_flops[fault_ff].addr);
-    if (scope != g_module_scopes.end())
-      site += " (module " + std::string(scope->second->name()) + ")";
+    site += " (" + std::string(g_flop_rtl_names[fault_ff]) + ")";
     if (num_unres > 0) {
       if (num_unres == 1) {
         out += "Successful injection at cycle " + std::to_string(fault_cycle - 1);
@@ -1967,20 +1965,15 @@ void exhaustive_injections(int argc, char **argv)
   // Pointers to every flip-flop to flip
   g_flops = get_flops(g_top->rootp->vlSymsp);
 
-  // Resolve the nearest enclosing module before forking campaign workers.
-  init_names_map(g_top->rootp->vlSymsp);
-  for (const auto& entry : g_names_map) {
-    std::string path = std::string(g_top->name()) + "." + entry.second;
-    for (auto dot = path.rfind('.'); dot != std::string::npos; dot = path.rfind('.')) {
-      path.resize(dot);
-      const VerilatedScope *scope = g_contextp->scopeFind(path.c_str());
-      if (scope && scope->type() == VerilatedScope::SCOPE_MODULE) {
-        g_module_scopes.emplace(entry.first, scope);
-        break;
-      }
-    }
+  // Record the RTL bit of every flip-flop ID so results stay readable without this build.
+  {
+    std::ofstream tsv(FLOPS_TSV_FNAME);
+    if (!tsv)
+      FATAL("Could not open %s for writing!\n", FLOPS_TSV_FNAME);
+    tsv << "id\trtl_bit\n";
+    for (size_t i = 0; i < g_flops.size(); ++i)
+      tsv << i << '\t' << g_flop_rtl_names[i] << '\n';
   }
-  g_names_map.clear();
 
   g_top_log->clk = 1;
   g_top->clk = 1;

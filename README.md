@@ -18,12 +18,10 @@ Clone this repository:
 git clone git@github.com:kjnsen/resiliator.git
 ```
 
-Build the Resiliator Verilator revision that retains module-instance names for campaign reports.
-
 ```
 git clone https://github.com/viniul/resiliator-verilator.git
 cd resiliator-verilator
-git checkout 01ec138b88e30e20d4f1a17007824b61d99cd3ed
+git checkout 8e619badc37fc03e2423409553c6b302025b7be0
 autoconf
 ./configure
 make -j `nproc`
